@@ -5,7 +5,9 @@ This file lives in `.github/` so GitHub Pages does not publish it.
 
 ## Business facts to confirm
 - [ ] **Saree draping:** price, available styles and any other details. None are published today; the site says details and prices are confirmed on WhatsApp.
-- [ ] **Service areas for draping:** the site lists Tiruppur, Avinashi and Erode for both services. Confirm draping covers all three.
+- [x] **Service areas:** owner confirmed Tiruppur, Avinashi and Erode.
+- [x] **Street address:** 39/41, Asher Mill Labour Colony, Gandhi Nagar Post, Padmavathi Puram, Tiruppur, Tamil Nadu 641603 (owner-confirmed and Google Maps verified).
+- [x] **Opening hours:** 9:00 AM – 9:00 PM, Monday–Sunday.
 - [ ] **Logo:** is the DD monogram (`favicon.svg`) the official brand logo? Until confirmed, the Organization schema has no `logo`.
 - [ ] **Pre-pleating style descriptions:** "Suited to everyday and office sarees" (box folding) and "Suited to functions and festivals" (semi-fluffy) came from the earlier site; confirm they are accurate.
 
