@@ -345,6 +345,25 @@ rb = (ROOT / "robots.txt").read_text(encoding="utf-8")
 check(f"Sitemap: {SITE}/sitemap.xml" in rb, "robots.txt declares the sitemap")
 check(not re.search(r"^\s*Disallow:\s*/\s*$", rb, re.M), "robots.txt does not block the whole site")
 
+# --- analytics (owner-approved GA4)
+GA_ID = "G-8MNK3JDWDN"
+GA_SRC = f"https://www.googletagmanager.com/gtag/js?id={GA_ID}"
+for f in sorted(ROOT.rglob("*.html")):
+    if ".git" in f.parts or "scripts" in f.parts:
+        continue
+    html = f.read_text(encoding="utf-8")
+    rel = f.relative_to(ROOT).as_posix()
+    check(f'<script async src="{GA_SRC}"></script>' in html, f"GA4 gtag.js is loaded async on {rel}")
+    check(f"gtag('config', '{GA_ID}')" in html, f"GA4 config {GA_ID} present on {rel}")
+    check('src="/analytics.js"' in html, f"WhatsApp click tracking script present on {rel}")
+check((ROOT / "analytics.js").is_file(), "analytics.js exists")
+privacy = (ROOT / "privacy.html").read_text(encoding="utf-8")
+check("Google Analytics 4" in privacy and GA_ID in privacy, "privacy.html discloses Google Analytics 4 and the measurement ID")
+check("no tracking code" not in privacy.lower() and "no analytics" not in privacy.lower(),
+      "privacy.html does not claim the site has no tracking")
+check("no contact forms" in privacy.lower() and "no accounts" in privacy.lower(),
+      "privacy.html still states there are no forms or accounts")
+
 # --- llms.txt
 ll = (ROOT / "llms.txt").read_text(encoding="utf-8")
 for u in ("/", "/saree-pre-pleating/", "/saree-draping/", CLASS_PAGE, "/faq"):
