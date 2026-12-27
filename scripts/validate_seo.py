@@ -15,7 +15,9 @@ from urllib.parse import urlparse
 sys.stdout.reconfigure(encoding="utf-8")
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 SITE = "https://dideedesigners.in"
-PRICES = {"Box folding (pressed pleats)": 250, "Semi-fluffy pleats": 300, "Full-fluffy pleats with hanger": 400}
+PRICES = {"Pressed pleats": 300, "Semi fluffy": 350, "Hanger folding": 500}
+DRAPING_MIN, DRAPING_MAX = 500, 1000
+STALE_PREPLEAT_PRICES = ("₹250", "₹400", '"price": "250"', '"price": "400"', 'data-to="250"', 'data-to="400"')
 # Claims the owner has not verified; must never appear in schema or visible text of indexable pages.
 FORBIDDEN_TEXT = [r"\bAggregateRating\b", r"\bstar rating", r"★", r"\bcustomer reviews?\b", r"\bcertified\b", r"\baward[- ]winning\b",
                   r"\bopen (daily|24)", r"\bsince (19|20)\d\d\b", r"\bfounded in\b", r"\byears of experience\b",
@@ -203,9 +205,20 @@ for f, p in indexable.items():
         name, price = m.group(1), int(m.group(2))
         check(PRICES.get(name) == price, f"offer '{name}' = ₹{price} matches verified price on {r}")
         check(f"₹{price}" in vis, f"₹{price} for '{name}' visible on {r}")
+    if r in ("/", "/saree-draping/"):
+        draping = next((n for n in nodes if isinstance(n, dict) and n.get("@id") == SITE + "/saree-draping/#service"), None)
+        offers = (draping or {}).get("offers") or {}
+        spec = offers.get("priceSpecification") or {}
+        check(spec.get("minPrice") == DRAPING_MIN and spec.get("maxPrice") == DRAPING_MAX and spec.get("priceCurrency") == "INR",
+              f"draping priceSpecification minPrice {DRAPING_MIN} maxPrice {DRAPING_MAX} INR on {r}")
+        check(offers.get("priceCurrency") == "INR", f"draping Offer priceCurrency INR on {r}")
     if r == "/faq":  # FAQ schema must equal visible FAQ
         qa = [(n["name"], n["acceptedAnswer"]["text"]) for x in nodes if x.get("@type") == "FAQPage" for n in x["mainEntity"]]
         check(qa == [tuple(x) for x in p.faq], f"FAQ schema exactly matches {len(p.faq)} visible Q&As")
+        faq_text = " ".join(a for _, a in qa)
+        check("₹300" in faq_text and "₹350" in faq_text and "₹500" in faq_text, "FAQ schema has verified pre-pleating prices")
+        check("₹500" in faq_text and "₹1,000" in faq_text, "FAQ schema has verified draping price range")
+        check("Class fees are not listed" in faq_text, "FAQ schema keeps draping class fees as WhatsApp enquiry")
     schema_text = p.ld[0]
     for pat in FORBIDDEN_TEXT:
         check(not re.search(pat, schema_text, re.I), f"no forbidden claim /{pat}/ in schema on {r}")
@@ -215,14 +228,22 @@ for f, p in indexable.items():
     vis = " ".join(p.text)
     for pat in FORBIDDEN_TEXT:
         check(not re.search(pat, vis, re.I), f"no forbidden claim /{pat}/ in visible text of {p.route}")
-    if p.route in ("/saree-draping/", "/saree-draping-classes/"):
+    if p.route == "/saree-draping-classes/":
         check("₹" not in vis, f"{p.route} lists no invented price")
+    if p.route == "/saree-draping/":
+        check("₹500" in vis and "₹1,000" in vis, "draping page shows ₹500 – ₹1,000")
+        check("not listed on this website" not in vis.lower(), "draping page no longer says the draping price is unlisted")
     if p.route == "/saree-pre-pleating/":
-        check(all(f"₹{v}" in vis for v in PRICES.values()), "pre-pleating page shows ₹250/₹300/₹400")
+        check(all(f"₹{v}" in vis for v in PRICES.values()), "pre-pleating page shows ₹300/₹350/₹500")
+        check("₹250" not in vis and "₹400" not in vis, "pre-pleating page has no stale ₹250/₹400 prices")
+    raw = p.path.read_text(encoding="utf-8")
+    check(not any(s in raw for s in STALE_PREPLEAT_PRICES), f"no stale pre-pleating prices in {p.route}")
 home = next((p for p in indexable.values() if p.route == "/"), None)
 if home:
     hv = " ".join(home.text)
-    check(all(f"₹{v}" in hv for v in PRICES.values()), "homepage shows ₹250/₹300/₹400")
+    check(all(f"₹{v}" in hv for v in PRICES.values()), "homepage shows ₹300/₹350/₹500")
+    check("₹500" in hv and "₹1,000" in hv, "homepage shows draping ₹500 – ₹1,000")
+    check("₹250" not in hv and "₹400" not in hv, "homepage has no stale ₹250/₹400 prices")
     check("pre-pleating" in home.h1[0].lower() and "draping" in home.h1[0].lower(), "homepage H1 names both services")
 
 # --- pickup & delivery policy (owner-approved sentence; nothing broader or more specific may appear)
@@ -396,7 +417,14 @@ check("no contact forms" in privacy.lower() and "no accounts" in privacy.lower()
 ll = (ROOT / "llms.txt").read_text(encoding="utf-8")
 for u in ("/", "/saree-pre-pleating/", "/saree-draping/", CLASS_PAGE, "/faq"):
     check(SITE + u in ll, f"llms.txt links {SITE}{u}", False)
-check(all(f"₹{v}" in ll for v in PRICES.values()), "llms.txt has the three verified prices")
+check(all(f"₹{v}" in ll for v in PRICES.values()), "llms.txt has the three verified pre-pleating prices")
+check("₹500" in ll and "₹1,000" in ll, "llms.txt has the verified draping price range ₹500 – ₹1,000")
+check("₹250" not in ll and "₹400" not in ll, "llms.txt has no stale ₹250/₹400 prices")
+check("class" in ll.lower() and "WhatsApp" in ll, "llms.txt keeps draping class fees as a WhatsApp enquiry")
+terms_html = (ROOT / "terms.html").read_text(encoding="utf-8")
+check("₹300" in terms_html and "₹350" in terms_html and "₹500" in terms_html and "₹1,000" in terms_html,
+      "terms.html lists the verified prices")
+check("₹250" not in terms_html and "₹400" not in terms_html, "terms.html has no stale ₹250/₹400 prices")
 check(VERIFIED_ADDRESS_DISPLAY in ll, "llms.txt has the verified street address")
 check(VERIFIED_HOURS_DISPLAY in ll, "llms.txt has the verified opening hours")
 
