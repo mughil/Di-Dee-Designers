@@ -17,6 +17,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 VALIDATOR = ROOT / "scripts" / "validate_seo.py"
+
+
+def read_text(path):
+    with open(path, encoding="utf-8", newline="") as fh:
+        return fh.read()
+
+
+def write_text(path, text):
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        fh.write(text)
 POLICY = ("For saree pre-pleating orders, pickup and delivery are free for orders of more than 5 sarees from one customer. "
           "For 5 sarees or fewer, pickup and delivery are chargeable and the charge depends on your location.")
 
@@ -50,12 +60,12 @@ def run_validator(root):
 
 def inject(root, rel, nth, extra):
     path = Path(root) / rel
-    text = path.read_text(encoding="utf-8", newline="")
+    text = read_text(path)
     idx = -1
     for _ in range(nth + 1):
         idx = text.index(POLICY, idx + 1)
     end = idx + len(POLICY)
-    path.write_text(text[:end] + extra + text[end:], encoding="utf-8", newline="")
+    write_text(path, text[:end] + extra + text[end:])
 
 
 class PolicyChecks(unittest.TestCase):
@@ -116,11 +126,11 @@ def _make_sentence_test(location, edit):
     def test(self):
         root = self.fresh_copy()
         path = root / rel
-        text = path.read_text(encoding="utf-8", newline="")
+        text = read_text(path)
         idx = -1
         for _ in range(nth + 1):
             idx = text.index(POLICY, idx + 1)
-        path.write_text(text[:idx] + SENTENCE_EDITS[edit](POLICY) + text[idx + len(POLICY):], encoding="utf-8", newline="")
+        write_text(path, text[:idx] + SENTENCE_EDITS[edit](POLICY) + text[idx + len(POLICY):])
         code, out = run_validator(root)
         self.assertEqual(code, 1, f"validator should reject '{edit}' in {location}")
         self.assertIn("FAIL", out)
@@ -147,10 +157,10 @@ def _make_misplaced_test(location):
     def test(self):
         root = self.fresh_copy()
         path = root / rel
-        text = path.read_text(encoding="utf-8", newline="")
+        text = read_text(path)
         i = text.index(anchor)
         add = POLICY + " " if in_jsonld else f"<p>{POLICY}</p>"
-        path.write_text(text[:i + len(anchor)] + add + text[i + len(anchor):], encoding="utf-8", newline="")
+        write_text(path, text[:i + len(anchor)] + add + text[i + len(anchor):])
         code, out = run_validator(root)
         self.assertEqual(code, 1, f"validator should reject the policy sentence on the {location}")
         self.assertIn(f"FAIL approved pickup/delivery policy sentence is not present on {route}", out)
@@ -197,8 +207,8 @@ class ClassChecks(unittest.TestCase):
     def test_faq_link_removed_fails(self):
         root = self.fresh_copy()
         path = root / "faq.html"
-        text = path.read_text(encoding="utf-8", newline="")
-        path.write_text(text.replace('href="/saree-draping-classes/"', 'href="/saree-draping/"'), encoding="utf-8", newline="")  # drops every link to the classes page
+        text = read_text(path)
+        write_text(path, text.replace('href="/saree-draping-classes/"', 'href="/saree-draping/"'))  # drops every link to the classes page
         code, out = run_validator(root)
         self.assertEqual(code, 1)
         self.assertIn("FAIL /faq links to /saree-draping-classes/", out)
@@ -206,10 +216,16 @@ class ClassChecks(unittest.TestCase):
     def test_sitemap_missing_classes_fails(self):
         root = self.fresh_copy()
         path = root / "sitemap.xml"
-        text = path.read_text(encoding="utf-8", newline="")
-        s = text.index("  <url>\r\n    <loc>https://dideedesigners.in/saree-draping-classes/")
-        e = text.index("</url>", s) + len("</url>\r\n")
-        path.write_text(text[:s] + text[e:], encoding="utf-8", newline="")
+        text = read_text(path)
+        marker = "<loc>https://dideedesigners.in/saree-draping-classes/"
+        loc = text.index(marker)
+        s = text.rfind("<url>", 0, loc)
+        e = text.index("</url>", s) + len("</url>")
+        if text[e:e+2] == "\r\n":
+            e += 2
+        elif text[e:e+1] == "\n":
+            e += 1
+        write_text(path, text[:s] + text[e:])
         code, out = run_validator(root)
         self.assertEqual(code, 1)
         self.assertIn("FAIL sitemap URLs == indexable canonicals", out)
@@ -230,12 +246,12 @@ def _make_class_test(location, attack):
 
 def inject_after(root, rel, anchor, nth, extra):
     path = Path(root) / rel
-    text = path.read_text(encoding="utf-8", newline="")
+    text = read_text(path)
     idx = -1
     for _ in range(nth + 1):
         idx = text.index(anchor, idx + 1)
     end = idx + len(anchor)
-    path.write_text(text[:end] + extra + text[end:], encoding="utf-8", newline="")
+    write_text(path, text[:end] + extra + text[end:])
 
 
 for _loc in CLASS_LOCATIONS:
