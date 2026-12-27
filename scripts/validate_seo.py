@@ -23,9 +23,10 @@ FORBIDDEN_TEXT = [r"\bAggregateRating\b", r"\bstar rating", r"★", r"\bcustomer
                   # unverified service promises / quality claims (owner review before re-adding)
                   r"\bdoorstep\b", r"\bexpress\b", r"\bbulk\b", r"\bsilk\b", r"\bbridal\b",
                   r"\bappointments?\b", r"\bpersonal care\b", r"\bgentle\b", r"\beven pleats\b"]
-FORBIDDEN_SCHEMA_KEYS = {"aggregateRating", "review", "geo", "openingHours", "openingHoursSpecification", "streetAddress",
-                         "postalCode", "foundingDate", "latitude", "longitude", "speakable"}
-FORBIDDEN_SCHEMA_TYPES = {"HowTo", "HowToStep", "AggregateRating", "Review", "GeoCoordinates", "SpeakableSpecification"}
+FORBIDDEN_SCHEMA_KEYS = {"aggregateRating", "review", "openingHours", "openingHoursSpecification", "streetAddress",
+                         "postalCode", "foundingDate", "speakable"}
+FORBIDDEN_SCHEMA_TYPES = {"HowTo", "HowToStep", "AggregateRating", "Review", "SpeakableSpecification"}
+VERIFIED_GEO = {"latitude": 11.1277041, "longitude": 77.3304087}
 
 results = []  # (ok, critical, message)
 
@@ -159,6 +160,8 @@ for f, p in indexable.items():
             for x in ([t] if isinstance(t, str) else t or []): types.add(x)
             for k, v in o.items():
                 if k in FORBIDDEN_SCHEMA_KEYS: check(False, f"forbidden schema key '{k}' on {r}")
+                if k in VERIFIED_GEO:
+                    check(v == VERIFIED_GEO[k], f"verified {k} on {r} (found {v})")
                 walk(v)
         elif isinstance(o, list):
             for v in o: walk(v)
@@ -166,8 +169,9 @@ for f, p in indexable.items():
     check(not [x for x in refs if x not in defined], f"all @id references resolve on {r}" +
           (f" (missing: {[x for x in refs if x not in defined]})" if [x for x in refs if x not in defined] else ""))
     check(not (types & FORBIDDEN_SCHEMA_TYPES), f"no forbidden schema types on {r}: {sorted(types & FORBIDDEN_SCHEMA_TYPES)}")
-    check(SITE + "/#organization" in defined, f"Organization @id defined on {r}")
-    check({"Organization", "WebSite", "WebPage"} <= (types | ({"WebPage"} if "FAQPage" in types else set())), f"Organization/WebSite/WebPage present on {r}")
+    check(SITE + "/#organization" in defined, f"LocalBusiness @id defined on {r}")
+    check({"LocalBusiness", "WebSite", "WebPage"} <= (types | ({"WebPage"} if "FAQPage" in types else set())), f"LocalBusiness/WebSite/WebPage present on {r}")
+    check("Organization" not in types, f"main entity is LocalBusiness rather than Organization on {r}")
     if r != "/": check("BreadcrumbList" in types, f"BreadcrumbList on {r}")
     check(("FAQPage" in types) == (r == "/faq"), f"FAQPage only on /faq (page {r})")
     vis = " ".join(p.text)
