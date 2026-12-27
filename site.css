@@ -35,10 +35,30 @@ body{
 }
 img,svg{max-width:100%;height:auto;display:block}
 a{color:var(--wine)}
+a[href],button,summary,input:not([type="hidden"]),select,textarea{
+  min-height:44px;
+  min-width:44px;
+}
+a[href]{
+  display:inline-flex;
+  align-items:center;
+  max-width:100%;
+}
 a:focus-visible,button:focus-visible,summary:focus-visible{
   outline:3px solid var(--gold);
   outline-offset:3px;
   border-radius:6px;
+}
+/* Inline copy links keep sentence flow while meeting the 44×44 tap target. */
+p a[href],li a[href],.lede a[href],.hero-description a[href],.more a[href],.ts-more a[href],.legal-main a[href],.page-404 a[href],.callout a[href],.card a[href]{
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  min-width:44px;
+  max-width:100%;
+  padding:0 2px;
+  vertical-align:middle;
+  line-height:1.3;
 }
 .skip-link{
   position:fixed;top:12px;left:16px;z-index:1000;
@@ -61,9 +81,9 @@ a:focus-visible,button:focus-visible,summary:focus-visible{
   gap:12px 20px;flex-wrap:wrap;padding:8px 0;
 }
 .site-head{display:flex;align-items:center;padding:4px 0}
-.brand{
+a.brand{
   display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);
-  min-height:44px;
+  min-height:44px;min-width:44px;
 }
 .brand-mark{
   display:inline-flex;align-items:center;justify-content:center;
@@ -237,6 +257,7 @@ ol.steps li::before{
 .faq-item summary{
   cursor:pointer;list-style:none;font-weight:600;font-size:clamp(16px,1.5vw,18px);
   color:var(--ink);padding:16px 38px 16px 0;position:relative;min-height:48px;
+  display:flex;align-items:center;
 }
 .faq-item summary::-webkit-details-marker{display:none}
 .faq-item summary::after{content:"+";position:absolute;right:2px;top:50%;transform:translateY(-50%);font-size:26px;color:var(--gold-ink)}
@@ -279,7 +300,7 @@ ol.steps li::before{
 .review-card figcaption{font-weight:600;color:var(--wine-deep)}
 .review-card small{display:block;font-weight:500;color:var(--muted)}
 .ts-score{color:var(--muted)}
-.ts-more a{min-height:44px}
+.ts-more a{min-height:44px;min-width:44px;display:inline-flex;align-items:center}
 
 .cta,.final-cta{
   margin-top:clamp(44px,6vw,80px);color:#fff;text-align:center;background:var(--wine);
@@ -295,6 +316,7 @@ ol.steps li::before{
   background:#2f0b12;color:#f4e8ea;text-align:center;padding:28px 24px 36px;font-size:15px;line-height:1.8;
 }
 .site-foot p{max-width:none;margin-left:auto;margin-right:auto}
+.site-foot .footer-contact{max-width:42rem;margin:0 auto 4px;overflow-wrap:anywhere}
 .site-foot a,.footer-links a{
   color:#fff;text-decoration:underline;text-underline-offset:4px;
   display:inline-flex;align-items:center;justify-content:center;
