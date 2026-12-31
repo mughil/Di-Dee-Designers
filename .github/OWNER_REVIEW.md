@@ -4,8 +4,8 @@ Open items from the SEO/AEO/GEO work (PR #4, merged 2026-11-14). Tick each item 
 This file lives in `.github/` so GitHub Pages does not publish it.
 
 ## Business facts to confirm
-- [ ] **Saree draping:** price, available styles and any other details. None are published today; the site says details and prices are confirmed on WhatsApp.
-- [ ] **Service areas for draping:** the site lists Tiruppur, Avinashi and Erode for both services. Confirm draping covers all three.
+- [x] **Saree draping price:** owner verified ₹500 – ₹1,000 on 27 Dec 2026. Available styles and other details are confirmed on WhatsApp.
+- [x] **Service areas:** owner confirmed Tiruppur, Avinashi and Erode.
 - [ ] **Logo:** is the DD monogram (`favicon.svg`) the official brand logo? Until confirmed, the Organization schema has no `logo`.
 - [ ] **Pre-pleating style descriptions:** "Suited to everyday and office sarees" (box folding) and "Suited to functions and festivals" (semi-fluffy) came from the earlier site; confirm they are accurate.
 

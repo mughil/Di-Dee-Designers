@@ -361,6 +361,8 @@ check("₹500 – ₹1,000" in ll and "641603" in ll and "9:00 AM – 9:00 PM" i
 check((ROOT / "analytics.js").is_file() and "G-8MNK3JDWDN" in (ROOT / "analytics.js").read_text(encoding="utf-8"), "analytics.js has the GA4 ID")
 for f in sorted(ROOT.rglob("*.html")):
     check(f.read_text(encoding="utf-8").count('src="/analytics.js') == 1, f"GA4 script on {f.relative_to(ROOT).as_posix()}")
+check("Saree Draping</span><span class=\"pc-p\">₹500 – ₹1,000" in (ROOT / "index.html").read_text(encoding="utf-8"), "homepage price cards show the draping price")
+check("are not listed on this website" not in (ROOT / "saree-draping/index.html").read_text(encoding="utf-8"), "draping page does not say its price is unlisted")
 for _f in ("faq.html", "terms.html"):
     _t = (ROOT / _f).read_text(encoding="utf-8")
     check("₹500 – ₹1,000" in _t and "draping price is not listed" not in _t and "prices are not listed" not in _t, f"{_f} has the draping price range")
