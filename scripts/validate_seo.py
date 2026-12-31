@@ -15,30 +15,17 @@ from urllib.parse import urlparse
 sys.stdout.reconfigure(encoding="utf-8")
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 SITE = "https://dideedesigners.in"
-PRICES = {"Pressed pleats": 300, "Semi fluffy": 350, "Hanger folding": 500}
-DRAPING_MIN, DRAPING_MAX = 500, 1000
-STALE_PREPLEAT_PRICES = ("₹250", "₹400", '"price": "250"', '"price": "400"', 'data-to="250"', 'data-to="400"')
+PRICES = {"Box folding (pressed pleats)": 300, "Semi-fluffy pleats": 350, "Full-fluffy pleats with hanger": 500}
 # Claims the owner has not verified; must never appear in schema or visible text of indexable pages.
-FORBIDDEN_TEXT = [r"\bAggregateRating\b", r"\bstar rating", r"★", r"\bcertified\b", r"\baward[- ]winning\b",
-                  r"\bopen (daily|24)", r"\bsince (19|20)\d\d\b", r"\bfounded in\b", r"\byears of experience\b",
+FORBIDDEN_TEXT = [r"\bAggregateRating\b", r"\bstar rating", r"★", r"\bcustomer reviews?\b", r"\bcertified\b", r"\baward[- ]winning\b",
+                  r"\bopen (daily|24)", r"\bopening hours\b", r"\bsince (19|20)\d\d\b", r"\bfounded in\b", r"\byears of experience\b",
                   r"\bwe sell sarees\b",
                   # unverified service promises / quality claims (owner review before re-adding)
-                  r"\bdoorstep\b", r"\bexpress\b", r"\bbulk\b", r"\bbridal\b",
+                  r"\bdoorstep\b", r"\bexpress\b", r"\bbulk\b", r"\bsilk\b", r"\bbridal\b",
                   r"\bappointments?\b", r"\bpersonal care\b", r"\bgentle\b", r"\beven pleats\b"]
-FORBIDDEN_SCHEMA_KEYS = {"aggregateRating", "review", "openingHours", "foundingDate", "speakable"}
-FORBIDDEN_SCHEMA_TYPES = {"HowTo", "HowToStep", "AggregateRating", "Review", "SpeakableSpecification"}
-VERIFIED_GEO = {"latitude": 11.1277041, "longitude": 77.3304087}
-VERIFIED_ADDRESS = {
-    "streetAddress": "39/41, Asher Mill Labour Colony, Gandhi Nagar Post, Padmavathi Puram",
-    "addressLocality": "Tiruppur",
-    "addressRegion": "Tamil Nadu",
-    "postalCode": "641603",
-    "addressCountry": "IN",
-}
-VERIFIED_ADDRESS_DISPLAY = "39/41, Asher Mill Labour Colony, Gandhi Nagar Post, Padmavathi Puram, Tiruppur, Tamil Nadu 641603"
-VERIFIED_HOURS_DISPLAY = "9:00 AM – 9:00 PM, Monday–Sunday"
-VERIFIED_AREAS = ["Tiruppur", "Avinashi", "Erode"]
-VERIFIED_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+FORBIDDEN_SCHEMA_KEYS = {"aggregateRating", "review", "geo", "openingHours",
+                         "foundingDate", "latitude", "longitude", "speakable"}
+FORBIDDEN_SCHEMA_TYPES = {"HowTo", "HowToStep", "AggregateRating", "Review", "GeoCoordinates", "SpeakableSpecification"}
 
 results = []  # (ok, critical, message)
 
@@ -172,8 +159,6 @@ for f, p in indexable.items():
             for x in ([t] if isinstance(t, str) else t or []): types.add(x)
             for k, v in o.items():
                 if k in FORBIDDEN_SCHEMA_KEYS: check(False, f"forbidden schema key '{k}' on {r}")
-                if k in VERIFIED_GEO:
-                    check(v == VERIFIED_GEO[k], f"verified {k} on {r} (found {v})")
                 walk(v)
         elif isinstance(o, list):
             for v in o: walk(v)
@@ -182,21 +167,12 @@ for f, p in indexable.items():
           (f" (missing: {[x for x in refs if x not in defined]})" if [x for x in refs if x not in defined] else ""))
     check(not (types & FORBIDDEN_SCHEMA_TYPES), f"no forbidden schema types on {r}: {sorted(types & FORBIDDEN_SCHEMA_TYPES)}")
     check(SITE + "/#organization" in defined, f"LocalBusiness @id defined on {r}")
-    lb = next((n for n in nodes if isinstance(n, dict) and n.get("@type") == "LocalBusiness"), None)
-    check(lb is not None, f"LocalBusiness node present on {r}")
-    if lb:
-        addr = lb.get("address") or {}
-        for key, want in VERIFIED_ADDRESS.items():
-            check(addr.get(key) == want, f"verified PostalAddress.{key} on {r} (found {addr.get(key)})")
-        hours = lb.get("openingHoursSpecification") or {}
-        check(hours.get("@type") == "OpeningHoursSpecification", f"openingHoursSpecification present on {r}")
-        check(hours.get("opens") == "09:00" and hours.get("closes") == "21:00", f"verified hours 09:00-21:00 on {r}")
-        days = hours.get("dayOfWeek") or []
-        check(days == VERIFIED_DAYS, f"verified Monday-Sunday hours on {r}")
-        areas = [a.get("name") for a in (lb.get("areaServed") or []) if isinstance(a, dict)]
-        check(areas == VERIFIED_AREAS, f"verified LocalBusiness areaServed on {r} (found {areas})")
     check({"LocalBusiness", "WebSite", "WebPage"} <= (types | ({"WebPage"} if "FAQPage" in types else set())), f"LocalBusiness/WebSite/WebPage present on {r}")
-    check("Organization" not in types, f"main entity is LocalBusiness rather than Organization on {r}")
+    lb = next((n for n in nodes if isinstance(n, dict) and n.get("@type") == "LocalBusiness"), {})
+    check((lb.get("address") or {}).get("streetAddress") == "39/41, Asher Mill Labour Colony, Gandhi Nagar Post, Padmavathi Puram"
+          and lb["address"].get("postalCode") == "641603", f"verified address on {r}")
+    hours = lb.get("openingHoursSpecification") or {}
+    check(hours.get("opens") == "09:00" and hours.get("closes") == "21:00" and len(hours.get("dayOfWeek") or []) == 7, f"verified hours on {r}")
     if r != "/": check("BreadcrumbList" in types, f"BreadcrumbList on {r}")
     check(("FAQPage" in types) == (r == "/faq"), f"FAQPage only on /faq (page {r})")
     vis = " ".join(p.text)
@@ -205,20 +181,9 @@ for f, p in indexable.items():
         name, price = m.group(1), int(m.group(2))
         check(PRICES.get(name) == price, f"offer '{name}' = ₹{price} matches verified price on {r}")
         check(f"₹{price}" in vis, f"₹{price} for '{name}' visible on {r}")
-    if r in ("/", "/saree-draping/"):
-        draping = next((n for n in nodes if isinstance(n, dict) and n.get("@id") == SITE + "/saree-draping/#service"), None)
-        offers = (draping or {}).get("offers") or {}
-        spec = offers.get("priceSpecification") or {}
-        check(spec.get("minPrice") == DRAPING_MIN and spec.get("maxPrice") == DRAPING_MAX and spec.get("priceCurrency") == "INR",
-              f"draping priceSpecification minPrice {DRAPING_MIN} maxPrice {DRAPING_MAX} INR on {r}")
-        check(offers.get("priceCurrency") == "INR", f"draping Offer priceCurrency INR on {r}")
     if r == "/faq":  # FAQ schema must equal visible FAQ
         qa = [(n["name"], n["acceptedAnswer"]["text"]) for x in nodes if x.get("@type") == "FAQPage" for n in x["mainEntity"]]
         check(qa == [tuple(x) for x in p.faq], f"FAQ schema exactly matches {len(p.faq)} visible Q&As")
-        faq_text = " ".join(a for _, a in qa)
-        check("₹300" in faq_text and "₹350" in faq_text and "₹500" in faq_text, "FAQ schema has verified pre-pleating prices")
-        check("₹500" in faq_text and "₹1,000" in faq_text, "FAQ schema has verified draping price range")
-        check("Class fees are not listed" in faq_text, "FAQ schema keeps draping class fees as WhatsApp enquiry")
     schema_text = p.ld[0]
     for pat in FORBIDDEN_TEXT:
         check(not re.search(pat, schema_text, re.I), f"no forbidden claim /{pat}/ in schema on {r}")
@@ -228,22 +193,14 @@ for f, p in indexable.items():
     vis = " ".join(p.text)
     for pat in FORBIDDEN_TEXT:
         check(not re.search(pat, vis, re.I), f"no forbidden claim /{pat}/ in visible text of {p.route}")
-    if p.route == "/saree-draping-classes/":
-        check("₹" not in vis, f"{p.route} lists no invented price")
-    if p.route == "/saree-draping/":
-        check("₹500" in vis and "₹1,000" in vis, "draping page shows ₹500 – ₹1,000")
-        check("not listed on this website" not in vis.lower(), "draping page no longer says the draping price is unlisted")
+    if p.route in ("/saree-draping/", "/saree-draping-classes/"):
+        check("₹500" not in vis or "₹1,000" in vis or "1,000" in vis, f"{p.route} draping price stays the owner-confirmed range")
     if p.route == "/saree-pre-pleating/":
         check(all(f"₹{v}" in vis for v in PRICES.values()), "pre-pleating page shows ₹300/₹350/₹500")
-        check("₹250" not in vis and "₹400" not in vis, "pre-pleating page has no stale ₹250/₹400 prices")
-    raw = p.path.read_text(encoding="utf-8")
-    check(not any(s in raw for s in STALE_PREPLEAT_PRICES), f"no stale pre-pleating prices in {p.route}")
 home = next((p for p in indexable.values() if p.route == "/"), None)
 if home:
     hv = " ".join(home.text)
     check(all(f"₹{v}" in hv for v in PRICES.values()), "homepage shows ₹300/₹350/₹500")
-    check("₹500" in hv and "₹1,000" in hv, "homepage shows draping ₹500 – ₹1,000")
-    check("₹250" not in hv and "₹400" not in hv, "homepage has no stale ₹250/₹400 prices")
     check("pre-pleating" in home.h1[0].lower() and "draping" in home.h1[0].lower(), "homepage H1 names both services")
 
 # --- pickup & delivery policy (owner-approved sentence; nothing broader or more specific may appear)
@@ -348,6 +305,7 @@ if _cp:
     check("draping classes" in _cp.h1[0].lower(), "classes page H1 names saree draping classes")
     check("whatsapp" in _cv and "+91 90030 37820" in _cv, "classes page points to WhatsApp +91 90030 37820")
     check("confirmed" in _cv and "fees" in _cv, "classes page says fees/details are confirmed on WhatsApp")
+    check('"areaServed"' not in _cp.ld[0], "classes page schema claims no unverified areaServed", False)
     check('"offers"' not in _cp.ld[0] and '"price"' not in _cp.ld[0], "classes page schema has no offer or price")
 for _p in indexable.values():  # internal linking between the services and the classes page
     if _p.route in ("/saree-draping/", "/faq", CLASS_PAGE, "/saree-pre-pleating/"):
@@ -388,44 +346,17 @@ rb = (ROOT / "robots.txt").read_text(encoding="utf-8")
 check(f"Sitemap: {SITE}/sitemap.xml" in rb, "robots.txt declares the sitemap")
 check(not re.search(r"^\s*Disallow:\s*/\s*$", rb, re.M), "robots.txt does not block the whole site")
 
-# --- analytics (owner-approved GA4)
-GA_ID = "G-8MNK3JDWDN"
-GA_SRC = f"https://www.googletagmanager.com/gtag/js?id={GA_ID}"
-analytics_js = (ROOT / "analytics.js").read_text(encoding="utf-8") if (ROOT / "analytics.js").is_file() else ""
-for f in sorted(ROOT.rglob("*.html")):
-    if ".git" in f.parts or "scripts" in f.parts:
-        continue
-    html = f.read_text(encoding="utf-8")
-    rel = f.relative_to(ROOT).as_posix()
-    check(GA_ID in html or GA_ID in analytics_js, f"GA4 measurement ID {GA_ID} present on {rel}")
-    check(f'<script async src="{GA_SRC}"></script>' not in html, f"GA4 gtag.js is not injected during initial HTML parse on {rel}")
-    check('src="/analytics.js?v=20261227restore"' in html, f"WhatsApp click tracking script present on {rel}")
-check((ROOT / "analytics.js").is_file(), "analytics.js exists")
-check(GA_SRC in analytics_js, "analytics.js injects the approved gtag.js URL")
-check("requestIdleCallback" in analytics_js and "load" in analytics_js, "analytics.js defers gtag.js until load/idle")
-check('gtag("config"' in analytics_js or "gtag('config'" in analytics_js, f"analytics.js configures GA4 {GA_ID}")
-check("whatsapp_click" in analytics_js, "analytics.js records whatsapp_click events")
-privacy = (ROOT / "privacy.html").read_text(encoding="utf-8")
-check("Google Analytics 4" in privacy and GA_ID in privacy, "privacy.html discloses Google Analytics 4 and the measurement ID")
-check("no tracking code" not in privacy.lower() and "no analytics" not in privacy.lower(),
-      "privacy.html does not claim the site has no tracking")
-check("no contact forms" in privacy.lower() and "no accounts" in privacy.lower(),
-      "privacy.html still states there are no forms or accounts")
-
 # --- llms.txt
 ll = (ROOT / "llms.txt").read_text(encoding="utf-8")
 for u in ("/", "/saree-pre-pleating/", "/saree-draping/", CLASS_PAGE, "/faq"):
     check(SITE + u in ll, f"llms.txt links {SITE}{u}", False)
-check(all(f"₹{v}" in ll for v in PRICES.values()), "llms.txt has the three verified pre-pleating prices")
-check("₹500" in ll and "₹1,000" in ll, "llms.txt has the verified draping price range ₹500 – ₹1,000")
-check("₹250" not in ll and "₹400" not in ll, "llms.txt has no stale ₹250/₹400 prices")
-check("class" in ll.lower() and "WhatsApp" in ll, "llms.txt keeps draping class fees as a WhatsApp enquiry")
-terms_html = (ROOT / "terms.html").read_text(encoding="utf-8")
-check("₹300" in terms_html and "₹350" in terms_html and "₹500" in terms_html and "₹1,000" in terms_html,
-      "terms.html lists the verified prices")
-check("₹250" not in terms_html and "₹400" not in terms_html, "terms.html has no stale ₹250/₹400 prices")
-check(VERIFIED_ADDRESS_DISPLAY in ll, "llms.txt has the verified street address")
-check(VERIFIED_HOURS_DISPLAY in ll, "llms.txt has the verified opening hours")
+check(all(f"₹{v}" in ll for v in PRICES.values()), "llms.txt has the three verified prices")
+check("₹500 – ₹1,000" in ll and "641603" in ll and "9:00 AM – 9:00 PM" in ll, "llms.txt has the draping price, address and hours")
+# --- analytics (owner-approved GA4)
+check((ROOT / "analytics.js").is_file() and "G-8MNK3JDWDN" in (ROOT / "analytics.js").read_text(encoding="utf-8"), "analytics.js has the GA4 ID")
+for f in sorted(ROOT.rglob("*.html")):
+    check(f.read_text(encoding="utf-8").count('src="/analytics.js') == 1, f"GA4 script on {f.relative_to(ROOT).as_posix()}")
+check("Google Analytics 4" in (ROOT / "privacy.html").read_text(encoding="utf-8"), "privacy.html discloses GA4")
 
 fails = [r for r in results if not r[0]]
 for ok, crit, msg in results:

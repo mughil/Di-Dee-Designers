@@ -4,14 +4,10 @@ Open items from the SEO/AEO/GEO work (PR #4, merged 2026-11-14). Tick each item 
 This file lives in `.github/` so GitHub Pages does not publish it.
 
 ## Business facts to confirm
-- [x] **Saree draping price:** owner verified ₹500 – ₹1,000 on 27 Dec 2026. Available styles and any other draping details are still confirmed on WhatsApp.
-- [x] **Pre-pleating prices:** owner verified Pressed pleats ₹300, Semi fluffy ₹350 and Hanger folding ₹500 on 27 Dec 2026.
-- [ ] **Saree draping classes:** fees remain unpublished; the owner did not provide class pricing. The site keeps class fees as a WhatsApp enquiry.
-- [x] **Service areas:** owner confirmed Tiruppur, Avinashi and Erode.
-- [x] **Street address:** 39/41, Asher Mill Labour Colony, Gandhi Nagar Post, Padmavathi Puram, Tiruppur, Tamil Nadu 641603 (owner-confirmed and Google Maps verified).
-- [x] **Opening hours:** 9:00 AM – 9:00 PM, Monday–Sunday.
+- [ ] **Saree draping:** price, available styles and any other details. None are published today; the site says details and prices are confirmed on WhatsApp.
+- [ ] **Service areas for draping:** the site lists Tiruppur, Avinashi and Erode for both services. Confirm draping covers all three.
 - [ ] **Logo:** is the DD monogram (`favicon.svg`) the official brand logo? Until confirmed, the Organization schema has no `logo`.
-- [ ] **Pre-pleating style descriptions:** "Suited to everyday and office sarees" (pressed pleats) and "Suited to functions and festivals" (semi fluffy) came from the earlier site; confirm they are accurate.
+- [ ] **Pre-pleating style descriptions:** "Suited to everyday and office sarees" (box folding) and "Suited to functions and festivals" (semi-fluffy) came from the earlier site; confirm they are accurate.
 
 ## Claims removed from the site (re-add only if verified)
 - [ ] Pickup, doorstep delivery and delivery routes
@@ -34,6 +30,6 @@ This file lives in `.github/` so GitHub Pages does not publish it.
 
 ## Known limitations
 - `/faq` and `/faq.html` both return 200 on GitHub Pages; the canonical tag points to `/faq`.
-- The pre-pleating meta description now uses the owner-verified style names (pressed pleats, semi fluffy, hanger folding).
+- The pre-pleating meta description is 213 characters (copy specified by the owner); search results may truncate it.
 - Not tested: WhatsApp links opened live, external HTML validator, PageSpeed, rich-result eligibility, AI visibility.
 - The homepage reports a scroll width wider than the viewport. This was already the case before the SEO work (marquee strip) and is not visible.
