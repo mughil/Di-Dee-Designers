@@ -23,9 +23,9 @@ FORBIDDEN_TEXT = [r"\bAggregateRating\b", r"\bstar rating", r"★", r"\bcustomer
                   # unverified service promises / quality claims (owner review before re-adding)
                   r"\bdoorstep\b", r"\bexpress\b", r"\bbulk\b", r"\bsilk\b", r"\bbridal\b",
                   r"\bappointments?\b", r"\bpersonal care\b", r"\bgentle\b", r"\beven pleats\b"]
-FORBIDDEN_SCHEMA_KEYS = {"aggregateRating", "review", "geo", "openingHours",
-                         "foundingDate", "latitude", "longitude", "speakable"}
-FORBIDDEN_SCHEMA_TYPES = {"HowTo", "HowToStep", "AggregateRating", "Review", "GeoCoordinates", "SpeakableSpecification"}
+FORBIDDEN_SCHEMA_KEYS = {"aggregateRating", "review", "openingHours",
+                         "foundingDate", "speakable"}
+FORBIDDEN_SCHEMA_TYPES = {"HowTo", "HowToStep", "AggregateRating", "Review", "SpeakableSpecification"}
 
 results = []  # (ok, critical, message)
 
@@ -171,6 +171,11 @@ for f, p in indexable.items():
     lb = next((n for n in nodes if isinstance(n, dict) and n.get("@type") == "LocalBusiness"), {})
     check((lb.get("address") or {}).get("streetAddress") == "39/41, Asher Mill Labour Colony, Gandhi Nagar Post, Padmavathi Puram"
           and lb["address"].get("postalCode") == "641603", f"verified address on {r}")
+    geo = lb.get("geo") or {}
+    check((geo.get("latitude"), geo.get("longitude")) == (11.1277041, 77.3304087), f"verified map location on {r}")
+    check(lb.get("telephone") == "+919003037820", f"business phone in schema on {r}")
+    check([a.get("name") for a in lb.get("areaServed") or []] == ["Tiruppur", "Avinashi", "Erode"], f"verified service areas on {r}")
+    check(any("google.com/maps/place/" in s for s in lb.get("sameAs") or []), f"Google Maps link in schema on {r}")
     hours = lb.get("openingHoursSpecification") or {}
     check(hours.get("opens") == "09:00" and hours.get("closes") == "21:00" and len(hours.get("dayOfWeek") or []) == 7, f"verified hours on {r}")
     if r != "/": check("BreadcrumbList" in types, f"BreadcrumbList on {r}")
@@ -305,7 +310,7 @@ if _cp:
     check("draping classes" in _cp.h1[0].lower(), "classes page H1 names saree draping classes")
     check("whatsapp" in _cv and "+91 90030 37820" in _cv, "classes page points to WhatsApp +91 90030 37820")
     check("confirmed" in _cv and "fees" in _cv, "classes page says fees/details are confirmed on WhatsApp")
-    check('"areaServed"' not in _cp.ld[0], "classes page schema claims no unverified areaServed", False)
+    check(not any("areaServed" in n for n in json.loads(_cp.ld[0])["@graph"] if n.get("@type") != "LocalBusiness"), "classes page schema claims no unverified areaServed", False)
     check('"offers"' not in _cp.ld[0] and '"price"' not in _cp.ld[0], "classes page schema has no offer or price")
 for _p in indexable.values():  # internal linking between the services and the classes page
     if _p.route in ("/saree-draping/", "/faq", CLASS_PAGE, "/saree-pre-pleating/"):
@@ -356,6 +361,9 @@ check("₹500 – ₹1,000" in ll and "641603" in ll and "9:00 AM – 9:00 PM" i
 check((ROOT / "analytics.js").is_file() and "G-8MNK3JDWDN" in (ROOT / "analytics.js").read_text(encoding="utf-8"), "analytics.js has the GA4 ID")
 for f in sorted(ROOT.rglob("*.html")):
     check(f.read_text(encoding="utf-8").count('src="/analytics.js') == 1, f"GA4 script on {f.relative_to(ROOT).as_posix()}")
+for _f in ("faq.html", "terms.html"):
+    _t = (ROOT / _f).read_text(encoding="utf-8")
+    check("₹500 – ₹1,000" in _t and "draping price is not listed" not in _t and "prices are not listed" not in _t, f"{_f} has the draping price range")
 check("Google Analytics 4" in (ROOT / "privacy.html").read_text(encoding="utf-8"), "privacy.html discloses GA4")
 
 fails = [r for r in results if not r[0]]
